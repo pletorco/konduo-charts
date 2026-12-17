@@ -1,0 +1,82 @@
+{{- if eq .Values.database.mode "bundled" }}
+{{- if ne (int .Values.database.port) 5432 }}{{ fail "bundled database.port must be 5432" }}{{ end }}
+{{- if not (has .Values.database.sslMode (list "disable" "allow" "prefer")) }}{{ fail "bundled PostgreSQL requires sslMode disable, allow, or prefer because server TLS is disabled" }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "konduo.name" . }}-postgresql
+spec:
+  selector: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: postgresql}
+  ports: [{name: postgres, port: 5432, targetPort: postgres}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "konduo.name" . }}-postgresql
+  labels: {{- include "konduo.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "konduo.name" . }}-postgresql
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: postgresql}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: postgresql}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      imagePullSecrets: {{ toYaml .Values.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: postgresql
+          image: {{ include "konduo.image" .Values.postgresql.image | quote }}
+          imagePullPolicy: {{ .Values.postgresql.image.pullPolicy }}
+          securityContext: {{- include "konduo.security" . | nindent 12 }}
+          env:
+            - {name: POSTGRES_DB, value: {{ .Values.database.name | quote }}}
+            - {name: POSTGRES_USER, value: {{ .Values.database.user | quote }}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret.name }}
+                  key: {{ .Values.database.existingSecret.passwordKey }}
+          ports: [{name: postgres, containerPort: 5432}]
+          resources: {{ toYaml .Values.postgresql.resources | nindent 12 }}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, {{ .Values.database.user | quote }}, -d, {{ .Values.database.name | quote }}]}
+            periodSeconds: 5
+          startupProbe:
+            exec: {command: [pg_isready, -U, {{ .Values.database.user | quote }}, -d, {{ .Values.database.name | quote }}]}
+            failureThreshold: 60
+            periodSeconds: 5
+          volumeMounts:
+            - {name: pgdata, mountPath: /var/lib/postgresql/data}
+            - {name: pg-tmp, mountPath: /tmp}
+            - {name: pg-run, mountPath: /var/run/postgresql}
+            - {name: dshm, mountPath: /dev/shm}
+      volumes:
+        - {name: pg-tmp, emptyDir: {sizeLimit: 64Mi}}
+        - {name: pg-run, emptyDir: {sizeLimit: 16Mi}}
+        - {name: dshm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+        {{- if .Values.postgresql.storage.existingClaim }}
+        - name: pgdata
+          persistentVolumeClaim: {claimName: {{ .Values.postgresql.storage.existingClaim }}}
+        {{- end }}
+  {{- if not .Values.postgresql.storage.existingClaim }}
+  volumeClaimTemplates:
+    - metadata: {name: pgdata}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.storage.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests: {storage: {{ .Values.postgresql.storage.size }}}
+  {{- end }}
+{{- end }}

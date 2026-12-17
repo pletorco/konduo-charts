@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 사용 방법 문의 / Questions
+    url: https://github.com/pletorco/konduo/discussions
+    about: 한국어나 영어로 질문해 주세요. / Ask in Korean or English.

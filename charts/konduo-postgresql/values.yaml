@@ -1,0 +1,63 @@
+# This chart creates only a postgresql.cnpg.io/v1 Cluster. Install and operate
+# CloudNativePG and its CRDs separately; this release never manages them.
+operator:
+  # CloudNativePG 1.30.x is the supported operator line for this chart.
+  expectedVersion: "1.30"
+
+cluster:
+  # Defaults to <Helm release>-postgresql. Changing this after creation is not
+  # supported because it changes the Cluster identity and its service names.
+  nameOverride: ""
+  instances: 3
+  # Default is the tested image. A private mirror must preserve this exact
+  # PostgreSQL 18.4 system-trixie tag and should add its immutable digest.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+  storage:
+    size: 20Gi
+    # Empty uses the Kubernetes default StorageClass.
+    storageClass: ""
+  walStorage:
+    enabled: false
+    size: 10Gi
+    storageClass: ""
+  affinity:
+    # `required` needs at least one eligible node per instance.
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeSelector: {}
+    tolerations: []
+
+auth:
+  # This Secret is supplied by the operator and is never rendered or owned by
+  # this chart. CloudNativePG initdb requires type kubernetes.io/basic-auth
+  # with username=<database.user> and password keys.
+  existingSecret:
+    name: ""
+    passwordKey: password
+  database: konduo
+  user: konduo
+
+replication:
+  # Explicitly choose the RPO/RW-availability policy; do not infer it from the
+  # replica count. The defaults commit only after one standby acknowledges WAL.
+  synchronous:
+    # false omits CNPG synchronous replication and explicitly accepts async RPO.
+    enabled: true
+    method: any
+    number: 1
+    dataDurability: required
+    failoverQuorum: true
+
+tls:
+  # When true, this existing Secret is passed to CNPG as serverCASecret. It
+  # must contain ca.crt and ca.key; applications trust ca.crt.
+  enabled: false
+  caSecret:
+    name: ""
+    key: ca.crt
+
+# Helm keeps the Cluster when this release is uninstalled. Consequently the
+# CNPG-controlled PVCs stay with it. Change only through an explicit database
+# decommission procedure.
+lifecycle:
+  keepClusterOnUninstall: true

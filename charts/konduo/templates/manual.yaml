@@ -1,0 +1,40 @@
+{{- if .Values.manual.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "konduo.name" . }}-manual
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: manual}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: manual}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      imagePullSecrets: {{ toYaml .Values.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: manual
+          image: {{ include "konduo.image" .Values.manual.image | quote }}
+          imagePullPolicy: {{ .Values.manual.image.pullPolicy }}
+          securityContext: {{- include "konduo.security" . | nindent 12 }}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {{ toYaml .Values.manual.resources | nindent 12 }}
+          readinessProbe: {httpGet: {path: /, port: http}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "konduo.name" . }}-manual
+spec:
+  selector: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: manual}
+  ports: [{name: http, port: 8080, targetPort: http}]
+{{- end }}

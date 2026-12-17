@@ -1,0 +1,11 @@
+# Create these Secrets independently; never put secret values in Helm values.
+# The chart defaults select the CE image pair. Pin validated digests for production.
+runtimeSecret: {name: konduo-runtime}
+# publicURL and trustedBrowserOrigins intentionally stay empty for same-origin access.
+# Set trustedProxyCIDRs only to the actual immediate edge proxy source addresses.
+# Never use a broad shared pod or node CIDR; leave it empty for direct/NodePort access.
+database:
+  existingSecret: {name: konduo-database}
+bootstrap:
+  enabled: true
+  existingSecret: {name: konduo-initial-admin}

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: konduo-postgresql
+description: Independently managed CloudNativePG PostgreSQL cluster for Konduo
+home: https://pletor.kr/konduo/ko/
+sources:
+  - https://github.com/pletorco/konduo-charts/tree/main/charts/konduo-postgresql
+type: application
+version: 0.1.1
+appVersion: "CloudNativePG-1.30.x/PostgreSQL-18.4"
+keywords:
+  - konduo
+  - postgresql
+  - cloudnativepg
+  - ha
+maintainers:
+  - name: Konduo Community

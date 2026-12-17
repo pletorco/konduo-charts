@@ -1,0 +1,24 @@
+name: 오류 신고 / Bug report
+description: 설치 또는 사용 중 발생한 문제를 알려 주세요. / Report a reproducible problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        보안 취약점은 support@pletor.kr로 비공개 제보해 주세요. 비밀값과 고객 정보는 삭제해 주세요.
+        Report vulnerabilities privately to support@pletor.kr. Remove secrets and customer data.
+  - type: textarea
+    attributes:
+      label: 실행 환경과 버전 / Environment and versions
+      description: OS, image tag, Docker Compose or Helm and Kubernetes versions
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 재현 방법 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 예상 결과와 실제 결과 / Expected and actual results
+    validations:
+      required: true

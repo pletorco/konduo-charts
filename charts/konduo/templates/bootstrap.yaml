@@ -1,0 +1,61 @@
+{{- if .Values.bootstrap.enabled }}
+# Ordinary Job, intentionally not a post-install hook: setup_required would
+# otherwise deadlock helm --wait before the hook is allowed to run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "konduo.name" . }}-bootstrap-{{ .Release.Revision }}
+  labels:
+    {{- include "konduo.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bootstrap
+spec:
+  activeDeadlineSeconds: {{ .Values.bootstrap.activeDeadlineSeconds }}
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: bootstrap}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      imagePullSecrets: {{ toYaml .Values.imagePullSecrets | nindent 8 }}
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations: {{ toYaml .Values.tolerations | nindent 8 }}
+      # Pod relationships distribute app replicas; the short-lived initializer
+      # must still fit when those replicas occupy every eligible node.
+      affinity: {{ pick (.Values.affinity | default dict) "nodeAffinity" | toYaml | nindent 8 }}
+      containers:
+        - name: bootstrap
+          image: {{ include "konduo.image" .Values.backend.image | quote }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          args: [admin-bootstrap, --username, {{ .Values.bootstrap.username | quote }}, --password-file, /run/konduo-bootstrap/password]
+          securityContext: {{- include "konduo.security" . | nindent 12 }}
+          env: {{- include "konduo.backendEnv" . | nindent 12 }}
+          resources: {{ toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: admin-password, mountPath: /run/konduo-bootstrap, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /data}
+            {{- include "konduo.dbMount" . | nindent 12 }}
+            {{- with .Values.backend.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: admin-password
+          secret:
+            secretName: {{ required "bootstrap.existingSecret.name is required" .Values.bootstrap.existingSecret.name }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.bootstrap.existingSecret.passwordKey }}, path: password}]
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+        - {name: data, emptyDir: {sizeLimit: 64Mi}}
+        {{- include "konduo.dbVolume" . | nindent 8 }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+{{- end }}

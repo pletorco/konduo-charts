@@ -1,0 +1,13 @@
+name: 기능 제안 / Feature request
+description: 개선하고 싶은 사용 경험을 설명해 주세요. / Suggest an improvement.
+body:
+  - type: textarea
+    attributes:
+      label: 해결하려는 문제 / Problem
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 원하는 동작 / Proposed behavior
+    validations:
+      required: true

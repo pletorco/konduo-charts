@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "konduo.name" . }}
+  labels: {{- include "konduo.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if .Values.persistence.existingClaim }}
+  strategy: {type: Recreate}
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  {{- end }}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: app}
+  template:
+    metadata:
+      labels:
+        {{- include "konduo.labels" . | nindent 8 }}
+        app.kubernetes.io/component: app
+      annotations: {{ toYaml .Values.podAnnotations | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      imagePullSecrets: {{ toYaml .Values.imagePullSecrets | nindent 8 }}
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations: {{ toYaml .Values.tolerations | nindent 8 }}
+      affinity: {{ toYaml .Values.affinity | nindent 8 }}
+      topologySpreadConstraints: {{ toYaml .Values.topologySpreadConstraints | nindent 8 }}
+      containers:
+        - name: backend
+          image: {{ include "konduo.image" .Values.backend.image | quote }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          securityContext: {{- include "konduo.security" . | nindent 12 }}
+          ports: [{name: backend, containerPort: 8080}]
+          env:
+            {{- include "konduo.backendEnv" . | nindent 12 }}
+            {{- include "konduo.selfMonitorEnv" . | nindent 12 }}
+            - {name: KONDUO_PUBLIC_URL, value: {{ .Values.publicURL | quote }}}
+            - {name: KONDUO_CLIENT_IP_MODE, value: trusted_proxy}
+            - {name: KONDUO_TRUSTED_PROXY_CIDRS, value: "127.0.0.0/8,::1/128"}
+            - {name: KONDUO_TRUSTED_BROWSER_ORIGINS, value: {{ .Values.trustedBrowserOrigins | quote }}}
+          resources: {{ toYaml .Values.backend.resources | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /healthz, port: backend}
+            periodSeconds: 5
+            failureThreshold: 120
+          livenessProbe:
+            httpGet: {path: /healthz, port: backend}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /readyz, port: backend}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: backend-tmp, mountPath: /tmp}
+            {{- include "konduo.dbMount" . | nindent 12 }}
+            {{- with .Values.backend.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        - name: frontend
+          image: {{ include "konduo.image" .Values.frontend.image | quote }}
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          securityContext: {{- include "konduo.security" . | nindent 12 }}
+          ports: [{name: frontend, containerPort: 8081}]
+          env:
+            - {name: KONDUO_FRONTEND_PORT, value: "8081"}
+            - {name: BACKEND_UPSTREAM, value: "127.0.0.1:8080"}
+            - {name: KONDUO_EDGE_TRUSTED_PROXY_CIDRS, value: {{ .Values.trustedProxyCIDRs | quote }}}
+            - {name: KONDUO_MANUAL_URL, value: {{ if .Values.manual.enabled }}"/manual/"{{ else }}{{ .Values.manual.url | quote }}{{ end }}}
+            {{- if .Values.manual.enabled }}
+            - {name: MANUAL_UPSTREAM, value: "{{ include "konduo.name" . }}-manual:8080"}
+            {{- end }}
+            {{- with .Values.frontend.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources: {{ toYaml .Values.frontend.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /runtime-config.json, port: frontend}
+          livenessProbe:
+            httpGet: {path: /runtime-config.json, port: frontend}
+          volumeMounts:
+            - {name: frontend-tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.existingClaim }}
+          persistentVolumeClaim: {claimName: {{ .Values.persistence.existingClaim }}}
+          {{- else }}
+          emptyDir: {sizeLimit: {{ .Values.persistence.sizeLimit }}}
+          {{- end }}
+        - {name: backend-tmp, emptyDir: {sizeLimit: 1Gi}}
+        - {name: frontend-tmp, emptyDir: {sizeLimit: 64Mi}}
+        {{- include "konduo.dbVolume" . | nindent 8 }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}

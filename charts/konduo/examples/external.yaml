@@ -1,0 +1,12 @@
+# Combine with bundled.yaml for Secret references, then override DB mode.
+# Browser access settings are independent of the database transport settings here.
+database:
+  mode: external
+  host: database.example.internal
+  sslMode: verify-full
+  # Explicit tls requires encrypted transport. Omit the custom CA reference when
+  # the certificate chains to the image's system trust store.
+  transportPolicy: tls
+  caSecret: {name: konduo-database-ca, key: ca.crt}
+  # For operator-owned passwordless authentication, override the bundled example
+  # with existingSecret: {name: ""}.

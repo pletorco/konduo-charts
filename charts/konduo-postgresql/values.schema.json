@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Konduo CloudNativePG values",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedVersion": { "const": "1.30" }
+      },
+      "required": ["expectedVersion"]
+    },
+    "cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nameOverride": { "type": "string", "maxLength": 53, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$|^$" },
+        "instances": { "type": "integer", "enum": [2, 3] },
+        "imageName": { "type": "string", "minLength": 1 },
+        "storage": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "size": { "type": "string", "minLength": 1 }, "storageClass": { "type": "string" } },
+          "required": ["size", "storageClass"]
+        },
+        "walStorage": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "enabled": { "type": "boolean" }, "size": { "type": "string", "minLength": 1 }, "storageClass": { "type": "string" } },
+          "required": ["enabled", "size", "storageClass"]
+        },
+        "affinity": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "podAntiAffinityType": { "enum": ["required", "preferred"] },
+            "topologyKey": { "type": "string", "minLength": 1 },
+            "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+            "tolerations": { "type": "array", "items": { "type": "object" } }
+          },
+          "required": ["podAntiAffinityType", "topologyKey", "nodeSelector", "tolerations"]
+        }
+      },
+      "required": ["nameOverride", "instances", "imageName", "storage", "walStorage", "affinity"]
+    },
+    "auth": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "name": { "type": "string", "minLength": 1 }, "passwordKey": { "const": "password" } },
+          "required": ["name", "passwordKey"]
+        },
+        "database": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z_][a-z0-9_$]*$" },
+        "user": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z_][a-z0-9_$]*$" }
+      },
+      "required": ["existingSecret", "database", "user"]
+    },
+    "replication": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "synchronous": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }, "method": { "enum": ["any", "first"] }, "number": { "type": "integer", "minimum": 1 },
+            "dataDurability": { "enum": ["required", "preferred"] }, "failoverQuorum": { "type": "boolean" }
+          },
+          "required": ["enabled", "method", "number", "dataDurability", "failoverQuorum"]
+        }
+      }, "required": ["synchronous"]
+    },
+    "tls": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "caSecret": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "name": { "type": "string" }, "key": { "const": "ca.crt" } },
+          "required": ["name", "key"]
+        }
+      }, "required": ["enabled", "caSecret"],
+      "allOf": [
+        {
+          "if": { "properties": { "enabled": { "const": true } } },
+          "then": {
+            "properties": {
+              "caSecret": {
+                "properties": { "name": { "minLength": 1 } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "lifecycle": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "keepClusterOnUninstall": { "const": true } },
+      "required": ["keepClusterOnUninstall"]
+    }
+  },
+  "required": ["operator", "cluster", "auth", "replication", "tls", "lifecycle"]
+}

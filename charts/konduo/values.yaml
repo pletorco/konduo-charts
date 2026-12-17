@@ -1,0 +1,112 @@
+# Provide immutable image references and existing Secrets before installation.
+nameOverride: ""
+replicaCount: 1
+imagePullSecrets: []
+backend:
+  # Keep backend and frontend on the same CE release.
+  # Pin approved production images by digest.
+  image: {repository: pletorco/konduo-backend, tag: v0.16.0, digest: "", pullPolicy: IfNotPresent}
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  extraEnv: []
+  extraVolumeMounts: []
+frontend:
+  # Keep this frontend image on the same compatible build as the backend image.
+  image: {repository: pletorco/konduo-frontend, tag: v0.16.0, digest: "", pullPolicy: IfNotPresent}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: "1", memory: 256Mi}
+  extraEnv: []
+runtimeSecret:
+  name: ""
+  jwtKey: JWT_SECRET
+  encryptionKey: KONDUO_SECRET_KEY
+  # Optional key name used for one planned rotation restart. The Secret key is
+  # absent during ordinary operation; Helm never creates or rotates it.
+  oldEncryptionKey: KONDUO_SECRET_OLD_KEY
+# Optional canonical address and external origin for browser fallback checks.
+publicURL: ""
+# Actual immediate external edge proxy source CIDRs only. Never use a shared pod
+# or node CIDR: SNAT can make direct NodePort traffic appear inside that range.
+# Empty means forwarded metadata is ignored.
+trustedProxyCIDRs: ""
+# Exact, reviewed routing exceptions only. Same-origin UI/API access needs no entries.
+# This does not configure CORS or relax cross-site checks.
+trustedBrowserOrigins: ""
+database:
+  mode: bundled
+  host: ""
+  port: 5432
+  name: konduo
+  user: konduo
+  # Required for bundled PostgreSQL. An empty name omits DB_PASSWORD for an
+  # external database whose operator owns passwordless authentication.
+  existingSecret: {name: "", passwordKey: password}
+  # Bundled PostgreSQL has server TLS disabled; disable is the direct default,
+  # while allow/prefer can fall back to a non-TLS connection. External DBs should use
+  # verify-full and may set transportPolicy=tls to require encrypted transport.
+  # Empty leaves transport acceptance to the configured PostgreSQL connection.
+  # Leave caSecret.name empty to use the image's system trust store.
+  sslMode: disable
+  transportPolicy: ""
+  caSecret: {name: "", key: ca.crt}
+  # Dedicated read-only monitoring account for the "Main PostgreSQL" resource the
+  # application registers on first start. Reference an existing Secret; an empty
+  # name leaves that resource pending until an administrator completes its setup.
+  # Use a role with pg_monitor, never the application owner.
+  monitor:
+    existingSecret: {name: "", userKey: username, passwordKey: password}
+postgresql:
+  image: {repository: postgres, tag: 16.14-alpine, digest: "", pullPolicy: IfNotPresent}
+  storage: {size: 20Gi, storageClass: "", existingClaim: ""}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "2", memory: 1Gi}
+persistence:
+  # Default /data is disposable: keys are Secrets, records are in PostgreSQL,
+  # plugin packages are immutable image content. Supply a claim for local addons.
+  existingClaim: ""
+  sizeLimit: 1Gi
+# The "Konduo" resource the application registers on first start monitors this
+# endpoint. Empty derives the in-cluster Service URL so the check covers the
+# Service path, not each Pod's own loopback. An explicit value wins. Existing
+# installations keep the endpoint already registered; edit that resource instead.
+selfMonitor:
+  endpoint: ""
+  # Optional Secret holding KONDUO_METRICS_BEARER_TOKEN (at least 32 bytes). It
+  # protects /metrics and is copied to the Konduo resource. Never put the value
+  # in Helm values.
+  metricsTokenSecret: {name: "", key: token}
+bootstrap:
+  # Shares nodeSelector, tolerations and affinity.nodeAffinity with the app.
+  # App podAffinity/podAntiAffinity and topology spreading do not constrain this Job.
+  enabled: false
+  username: admin
+  existingSecret: {name: "", passwordKey: password}
+  activeDeadlineSeconds: 600
+# 0 leaves NodePort allocation to Kubernetes; set only for NodePort/LoadBalancer.
+# Browser authority is the request Host including its port; publicURL stays optional.
+service: {type: ClusterIP, port: 80, nodePort: 0, annotations: {}}
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tls: []
+manual:
+  enabled: false
+  url: ""
+  image: {repository: "", tag: "", digest: "", pullPolicy: IfNotPresent}
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+terminationGracePeriodSeconds: 60
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+# App Pod affinity. Bootstrap inherits only nodeAffinity so it can run beside an app.
+affinity: {}
+topologySpreadConstraints: []
+extraVolumes: []
+podDisruptionBudget: {enabled: false, minAvailable: 1}

@@ -1,0 +1,25 @@
+{{- $reserved := list "GO_ENV" "PORT" "ENV_FILE" "PLUGIN_PACKAGE_DIR" "KONDUO_PLUGIN_RUNTIME_ROOT" "DB_TYPE" "DB_HOST" "DB_PORT" "DB_NAME" "DB_USER" "DB_PASSWORD" "DB_SSLMODE" "KONDUO_DB_TRANSPORT_POLICY" "PGSSLROOTCERT" "JWT_SECRET" "KONDUO_SECRET_KEY" "KONDUO_SECRET_OLD_KEY" "KONDUO_PUBLIC_URL" "KONDUO_CLIENT_IP_MODE" "KONDUO_TRUSTED_PROXY_CIDRS" "KONDUO_TRUSTED_BROWSER_ORIGINS" -}}
+{{- $seen := dict -}}
+{{- if and .Values.service.nodePort (not (has .Values.service.type (list "NodePort" "LoadBalancer"))) -}}
+{{- fail "service.nodePort requires service.type NodePort or LoadBalancer" -}}
+{{- end -}}
+{{- range .Values.backend.extraEnv -}}
+  {{- if or (has .name $reserved) (hasKey $seen .name) -}}{{ fail "backend.extraEnv contains a reserved or duplicate name" }}{{- end -}}
+  {{- $_ := set $seen .name true -}}
+{{- end -}}
+{{- range .Values.backend.extraEnv -}}
+  {{- if and (eq .name "KONDUO_SELF_MONITOR_ENDPOINT") $.Values.selfMonitor.endpoint -}}{{ fail "set the self-monitor endpoint through selfMonitor.endpoint or backend.extraEnv, not both" }}{{- end -}}
+  {{- if and (eq .name "KONDUO_METRICS_BEARER_TOKEN") $.Values.selfMonitor.metricsTokenSecret.name -}}{{ fail "set the metrics bearer token through selfMonitor.metricsTokenSecret or backend.extraEnv, not both" }}{{- end -}}
+  {{- if and (has .name (list "KONDUO_POSTGRES_MONITOR_USER" "KONDUO_POSTGRES_MONITOR_PASSWORD")) $.Values.database.monitor.existingSecret.name -}}{{ fail "set the PostgreSQL monitoring account through database.monitor.existingSecret or backend.extraEnv, not both" }}{{- end -}}
+{{- end -}}
+{{- $seen = dict -}}
+{{- range .Values.frontend.extraEnv -}}
+  {{- if or (has .name (list "BACKEND_UPSTREAM" "KONDUO_FRONTEND_PORT" "KONDUO_EDGE_TRUSTED_PROXY_CIDRS" "KONDUO_MANUAL_URL" "MANUAL_UPSTREAM")) (hasKey $seen .name) -}}{{ fail "frontend.extraEnv contains a reserved or duplicate name" }}{{- end -}}
+  {{- $_ := set $seen .name true -}}
+{{- end -}}
+{{- if and (eq .Values.database.mode "bundled") (not (has .Values.database.sslMode (list "disable" "allow" "prefer"))) -}}
+{{- fail "bundled PostgreSQL has server TLS disabled and requires database.sslMode disable, allow, or prefer" -}}
+{{- end -}}
+{{- if and .Values.persistence.existingClaim (gt (int .Values.replicaCount) 1) -}}
+{{- fail "one existing app claim is supported only with one replica; use per-Pod disposable data and immutable packages for multiple replicas" -}}
+{{- end -}}

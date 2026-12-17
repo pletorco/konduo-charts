@@ -1,0 +1,10 @@
+apiVersion: v2
+name: konduo
+description: Deploy Konduo Community with bundled or external PostgreSQL
+home: https://pletor.kr/konduo/ko/
+sources:
+  - https://github.com/pletorco/konduo-charts/tree/main/charts/konduo
+type: application
+version: 0.1.11
+appVersion: "0.16.0"
+kubeVersion: ">=1.32.0-0"

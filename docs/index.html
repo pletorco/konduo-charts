@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konduo Helm Charts</title>
+<style>
+body{margin:0;background:#f4f8fc;color:#122945;font:17px/1.65 system-ui,sans-serif;word-break:keep-all}
+main{margin:10vh auto;max-width:50rem;padding:1.5rem}h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.14;letter-spacing:-.05em}
+a{color:#155eae;text-underline-offset:.24em}nav{display:flex;flex-wrap:wrap;gap:1rem}
+pre{overflow:auto;background:#122945;color:#e6fffc;padding:1.4rem;border-radius:.75rem;font-size:.95rem}small{color:#007467;font-weight:700;letter-spacing:.12em}
+</style>
+<main>
+<small>PLETOR &nbsp; / &nbsp; KUBERNETES</small>
+<h1>Konduo Helm Charts</h1>
+<p>Helm에 저장소를 추가하고 설치할 차트의 버전을 확인하세요.</p>
+<p lang="en">Add the repository and list available chart versions.</p>
+<pre><code>helm repo add konduo https://pletorco.github.io/konduo-charts/
+helm repo update konduo
+helm search repo konduo/ --versions</code></pre>
+<nav>
+<a href="https://github.com/pletorco/konduo-charts/blob/main/docs/installation.md">설치 안내</a>
+<a href="https://github.com/pletorco/konduo-charts/blob/main/docs/installation.en.md" lang="en">Installation guide</a>
+<a href="index.yaml">index.yaml</a><a href="SHA256SUMS">SHA256SUMS</a>
+</nav>
+</main>
+</html>

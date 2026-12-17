@@ -1,0 +1,58 @@
+{{- if and .Values.tls.enabled (not .Values.tls.caSecret.name) }}
+{{- fail "tls.caSecret.name is required when tls.enabled is true" }}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "konduo-postgresql.clusterName" . }}
+  labels:
+    {{- include "konduo-postgresql.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.lifecycle.keepClusterOnUninstall }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+spec:
+  instances: {{ .Values.cluster.instances }}
+  imageName: {{ .Values.cluster.imageName | quote }}
+  bootstrap:
+    initdb:
+      database: {{ .Values.auth.database | quote }}
+      owner: {{ .Values.auth.user | quote }}
+      secret:
+        name: {{ .Values.auth.existingSecret.name | quote }}
+  storage:
+    size: {{ .Values.cluster.storage.size | quote }}
+    {{- with .Values.cluster.storage.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  {{- if .Values.cluster.walStorage.enabled }}
+  walStorage:
+    size: {{ .Values.cluster.walStorage.size | quote }}
+    {{- with .Values.cluster.walStorage.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: {{ .Values.cluster.affinity.podAntiAffinityType | quote }}
+    topologyKey: {{ .Values.cluster.affinity.topologyKey | quote }}
+    {{- with .Values.cluster.affinity.nodeSelector }}
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.cluster.affinity.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  postgresql:
+    {{- if .Values.replication.synchronous.enabled }}
+    synchronous:
+      method: {{ .Values.replication.synchronous.method | quote }}
+      number: {{ .Values.replication.synchronous.number }}
+      dataDurability: {{ .Values.replication.synchronous.dataDurability | quote }}
+      failoverQuorum: {{ .Values.replication.synchronous.failoverQuorum }}
+    {{- end }}
+  {{- if .Values.tls.enabled }}
+  certificates:
+    serverCASecret: {{ .Values.tls.caSecret.name | quote }}
+  {{- end }}

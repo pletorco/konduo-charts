@@ -1,0 +1,24 @@
+version: '3'
+
+tasks:
+  lint:
+    desc: Lint and render both standalone charts
+    cmds:
+      - HELM="${HELM:-helm}"; "$HELM" lint charts/konduo -f charts/konduo/examples/bundled.yaml
+      - HELM="${HELM:-helm}"; "$HELM" lint charts/konduo-postgresql --set auth.existingSecret.name=render-existing-secret
+      - python3 scripts/test_app_chart.py
+      - HELM_BIN="${HELM:-helm}" tests/k8s/konduo-postgresql-render.test.sh
+      - python3 tests/test_prepare_secrets.py
+      - python3 tests/test_install.py
+
+  package:
+    desc: Build deterministic chart archives in OUTPUT_DIR
+    requires:
+      vars: [OUTPUT_DIR]
+    cmds:
+      - scripts/package-charts.sh "{{.OUTPUT_DIR}}"
+
+  package:test:
+    desc: Verify repeated chart packages have identical bytes
+    cmds:
+      - tests/package-charts.test.sh
